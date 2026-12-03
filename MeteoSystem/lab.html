@@ -482,14 +482,14 @@
         }
 
         _formatBar(chunk) {
-            const pItems = chunk.filter(d => d.pressure != null);
-            const wItems = chunk.filter(d => d.wind != null);
+            const pItems = chunk.map(d => d.pressure ?? d.p).filter(v => v != null);
+            const wItems = chunk.map(d => d.wind ?? d.w).filter(v => v != null);
             return {
                 time: chunk[0].time, open: chunk[0].open,
                 high: Math.max(...chunk.map(d => d.high)), low: Math.min(...chunk.map(d => d.low)),
                 close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length,
-                pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null,
-                wind: wItems.length > 0 ? wItems.reduce((s, d) => s + d.wind, 0) / wItems.length : null
+                pressure: pItems.length > 0 ? pItems.reduce((s, v) => s + v, 0) / pItems.length : null,
+                wind: wItems.length > 0 ? wItems.reduce((s, v) => s + v, 0) / wItems.length : null
             };
         }
 
@@ -555,11 +555,10 @@
                 let matched = false;
                 for (let i = 0; i < this.rawData.length; i++) {
                     const item = this.rawData[i];
-                    if (item.date && meteoMap.has(item.date)) {
+                    if ((item.p == null || item.w == null) && item.date && meteoMap.has(item.date)) {
                         const m = meteoMap.get(item.date);
-                        if (m.pressure != null) item.pressure = m.pressure;
-                        if (m.wind != null) item.wind = m.wind;
-                        matched = true;
+                        if (item.p == null && item.pressure == null && m.pressure != null) { item.pressure = m.pressure; matched = true; }
+                        if (item.w == null && item.wind == null && m.wind != null) { item.wind = m.wind; matched = true; }
                     }
                 }
                 if (matched) {
