@@ -475,24 +475,6 @@
                     scaleMargins: { top: 0.12, bottom: 0.28 }
                 });
 
-                this.series.wind = this.chartIns.addAreaSeries({
-                    lineColor: '#f8fafc',
-                    topColor: 'rgba(248, 250, 252, 0.28)',
-                    bottomColor: 'rgba(248, 250, 252, 0.02)',
-                    lineWidth: 1.5,
-                    priceScaleId: 'wind',
-                    visible: true,
-                    lastValueVisible: false,
-                    priceLineVisible: false,
-                    crosshairMarkerVisible: true,
-                    crosshairMarkerRadius: 3.5,
-                    priceFormat: { type: 'custom', formatter: (p) => p.toFixed(1) + ' km/h' }
-                });
-                this.chartIns.priceScale('wind').applyOptions({
-                    visible: false,
-                    scaleMargins: { top: 0.82, bottom: 0 }
-                });
-
                 this.series.vol = this.chartIns.addHistogramSeries({
                     priceScaleId: 'left',
                     visible: true,
@@ -508,6 +490,24 @@
                     lineStyle: 2,
                     axisLabelVisible: true,
                     title: 'DRT'
+                });
+
+                this.series.wind = this.chartIns.addAreaSeries({
+                    lineColor: '#ffffff',
+                    topColor: 'rgba(255, 255, 255, 0.22)',
+                    bottomColor: 'rgba(255, 255, 255, 0.01)',
+                    lineWidth: 2,
+                    priceScaleId: 'wind',
+                    visible: true,
+                    lastValueVisible: false,
+                    priceLineVisible: false,
+                    crosshairMarkerVisible: true,
+                    crosshairMarkerRadius: 3.5,
+                    priceFormat: { type: 'custom', formatter: (p) => p.toFixed(1) + ' km/h' }
+                });
+                this.chartIns.priceScale('wind').applyOptions({
+                    visible: false,
+                    scaleMargins: { top: 0.82, bottom: 0 }
                 });
                 this.chartIns.subscribeCrosshairMove(p => this._handleTooltip(p));
 
