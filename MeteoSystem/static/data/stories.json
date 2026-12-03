@@ -1,30 +1,30 @@
 [
   {
-    "year": "1972",
-    "title": "Drop 54.4 deg C in 24h",
-    "tag": "Montana Cold Wave",
-    "summary": "In 1972, Loma, Montana recorded a world-record 24-hour temperature drop from 12.2 deg C to -42.2 deg C.",
-    "url": "https://en.wikipedia.org/wiki/List_of_weather_records"
-  },
-  {
     "year": "1943",
-    "title": "Surge 27 deg C in 2 Mins",
-    "tag": "Chinook Wind Surge",
-    "summary": "In 1943, Spearfish, South Dakota experienced a rapid temperature rise from -20 deg C to +7 deg C in just two minutes.",
+    "title": "Surge 27°C in 2 Mins",
+    "tag": "Temperature Extreme",
+    "summary": "In 1943, Spearfish, South Dakota saw temperatures surge from -20°C to +7°C in two minutes due to a Chinook wind.",
     "url": "https://en.wikipedia.org/wiki/Spearfish,_South_Dakota"
   },
   {
-    "year": "1816",
-    "title": "Year Without a Summer",
-    "tag": "Volcanic Winter",
-    "summary": "Mount Tambora eruption caused severe global climate abnormalities, bringing frost and snow to North America in July.",
-    "url": "https://en.wikipedia.org/wiki/Year_Without_a_Summer"
+    "year": "2003",
+    "title": "35°C Dew Point: Dhahran",
+    "tag": "Humidity Extreme",
+    "summary": "In 2003, Dhahran, Saudi Arabia recorded an extreme 35°C dew point, pushing apparent heat indices past 80°C.",
+    "url": "https://en.wikipedia.org/wiki/Dew_point#Notable_high_dew_points"
   },
   {
-    "year": "1913",
-    "title": "Peak Heat: 56.7 deg C",
-    "tag": "Death Valley Heat",
-    "summary": "Death Valley recorded the highest ambient air temperature on Earth, establishing an extreme boundary of global climate.",
-    "url": "https://en.wikipedia.org/wiki/Death_Valley"
+    "year": "1979",
+    "title": "Lowest Pressure: 870 hPa",
+    "tag": "Pressure Extreme",
+    "summary": "Typhoon Tip reached a record-low sea-level pressure of 870 hPa in 1979, the most intense tropical cyclone ever measured.",
+    "url": "https://en.wikipedia.org/wiki/Typhoon_Tip"
+  },
+  {
+    "year": "1996",
+    "title": "Peak Gust: 408 km/h",
+    "tag": "Wind Extreme",
+    "summary": "Cyclone Olivia produced a 408 km/h gust (over 7,800 Pa wind pressure) on Barrow Island, Australia—a world record.",
+    "url": "https://en.wikipedia.org/wiki/Cyclone_Olivia"
   }
 ]

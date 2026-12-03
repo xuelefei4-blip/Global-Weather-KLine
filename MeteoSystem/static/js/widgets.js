@@ -1,28 +1,28 @@
 (function () {
     const defaultStories = [
         {
-            tag: "Montana Cold Wave",
-            title: "Drop 54.4°C in 24h",
-            summary: "1972 Loma, MT recorded world-record drop from 12.2°C to -42.2°C in 24 hours.",
-            url: "https://en.wikipedia.org/wiki/United_States_temperature_extremes"
-        },
-        {
-            tag: "Chinook Surge",
+            tag: "Temperature Extreme",
             title: "Surge 27°C in 2 Mins",
-            summary: "1943 Spearfish, SD saw rapid temperature rise from -20°C to +7°C in just two minutes.",
+            summary: "In 1943, Spearfish, South Dakota saw temperatures surge from -20°C to +7°C in two minutes due to a Chinook wind.",
             url: "https://en.wikipedia.org/wiki/Spearfish,_South_Dakota"
         },
         {
-            tag: "Volcanic Winter",
-            title: "Year Without Summer",
-            summary: "1816 Tambora eruption caused severe global chill, bringing July snow to North America.",
-            url: "https://en.wikipedia.org/wiki/Year_Without_a_Summer"
+            tag: "Humidity Extreme",
+            title: "35°C Dew Point: Dhahran",
+            summary: "In 2003, Dhahran, Saudi Arabia recorded an extreme 35°C dew point, pushing apparent heat indices past 80°C.",
+            url: "https://en.wikipedia.org/wiki/Dew_point#Notable_high_dew_points"
         },
         {
-            tag: "Death Valley",
-            title: "Peak Heat: 56.7°C",
-            summary: "Death Valley recorded 56.7°C, the highest ambient air temperature ever on Earth.",
-            url: "https://en.wikipedia.org/wiki/Furnace_Creek,_California"
+            tag: "Pressure Extreme",
+            title: "Lowest Pressure: 870 hPa",
+            summary: "Typhoon Tip reached a record-low sea-level pressure of 870 hPa in 1979, the most intense tropical cyclone ever measured.",
+            url: "https://en.wikipedia.org/wiki/Typhoon_Tip"
+        },
+        {
+            tag: "Wind Extreme",
+            title: "Peak Gust: 408 km/h",
+            summary: "Cyclone Olivia produced a 408 km/h gust (over 7,800 Pa wind pressure) on Barrow Island, Australia—a world record.",
+            url: "https://en.wikipedia.org/wiki/Cyclone_Olivia"
         }
     ];
 
