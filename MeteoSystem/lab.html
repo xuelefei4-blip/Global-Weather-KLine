@@ -75,6 +75,8 @@
 
             <div class="btn-group">
                 <label><input type="checkbox" id="humA" checked><span>Humidity %</span></label>
+                <label><input type="checkbox" id="pressureA" checked><span>Pressure</span></label>
+                <label><span class="btn-disabled">Wind</span></label>
             </div>
         </div>
     </div>
@@ -111,6 +113,8 @@
 
             <div class="btn-group">
                 <label><input type="checkbox" id="humB" checked><span>Humidity %</span></label>
+                <label><input type="checkbox" id="pressureB" checked><span>Pressure</span></label>
+                <label><span class="btn-disabled">Wind</span></label>
             </div>
         </div>
     </div>
@@ -217,7 +221,7 @@
     }
 
     class DualMeteoApp {
-        constructor(containerId, tooltipId, searchId, dropdownId, coordId, clockId, resName, humId) {
+        constructor(containerId, tooltipId, searchId, dropdownId, coordId, clockId, resName, humId, pressureId) {
             this.container = document.getElementById(containerId);
             this.tooltip = document.getElementById(tooltipId);
             this.search = document.getElementById(searchId);
@@ -226,12 +230,14 @@
             this.clockEl = document.getElementById(clockId);
             this.resName = resName;
             this.humCheck = document.getElementById(humId);
+            this.pressureCheck = document.getElementById(pressureId);
             this.currentCity = null;
 
             this.chartIns = null;
             this.series = {};
             this.rawData = [];
             this.dataCache = new Map();
+            this.pressureCache = new Map();
 
             this.initChart();
             this.setupSearch();
@@ -285,6 +291,24 @@
 
             this.series.hLine = this.chartIns.addLineSeries({
                 color: '#C0392B', lineWidth: 2, priceScaleId: 'right', visible: false, lastValueVisible: true, priceLineVisible: true
+            });
+
+            this.series.pressure = this.chartIns.addLineSeries({
+                color: '#a855f7',
+                lineWidth: 2,
+                priceScaleId: 'pressure',
+                visible: true,
+                lastValueVisible: false,
+                priceLineVisible: false,
+                pointMarkersVisible: true,
+                pointMarkersRadius: 2.5,
+                crosshairMarkerVisible: true,
+                crosshairMarkerRadius: 4,
+                priceFormat: { type: 'custom', formatter: (p) => p.toFixed(1) + ' hPa' }
+            });
+            this.chartIns.priceScale('pressure').applyOptions({
+                visible: false,
+                scaleMargins: { top: 0.12, bottom: 0.28 }
             });
 
             this.series.vol = this.chartIns.addHistogramSeries({
@@ -347,6 +371,9 @@
             }
             this.updateView();
             this.updateClock();
+            if (this.pressureCheck?.checked) {
+                this._fetchPressureForCity(city);
+            }
         }
 
         updateClock() {
@@ -375,6 +402,7 @@
             }));
 
             this.series.vol.applyOptions({ visible: this.humCheck.checked });
+            this._renderPressureSeries(processed);
             const ts = this.chartIns.timeScale();
 
             if (resType === 'D' && processed.length > 0) {
@@ -434,17 +462,85 @@
         }
 
         _formatBar(chunk) {
+            const pItems = chunk.filter(d => d.pressure != null);
             return {
                 time: chunk[0].time, open: chunk[0].open,
                 high: Math.max(...chunk.map(d => d.high)), low: Math.min(...chunk.map(d => d.low)),
-                close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length
+                close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length,
+                pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null
             };
+        }
+
+        _renderPressureSeries(processed) {
+            if (!this.series.pressure) return;
+            const pData = processed
+                .filter(d => d.pressure != null)
+                .map(d => ({ time: d.time, value: Number(d.pressure.toFixed(1)) }));
+
+            this.series.pressure.setData(pData);
+            this.series.pressure.applyOptions({ visible: !!this.pressureCheck?.checked });
+
+            if (pData.length >= 2) {
+                let minIdx = 0, maxIdx = 0;
+                for (let i = 1; i < pData.length; i++) {
+                    if (pData[i].value < pData[minIdx].value) minIdx = i;
+                    if (pData[i].value > pData[maxIdx].value) maxIdx = i;
+                }
+                const lastIdx = pData.length - 1;
+                const markerMap = new Map();
+                markerMap.set(minIdx, { time: pData[minIdx].time, position: 'belowBar', color: '#c084fc', shape: 'circle', text: `L ${pData[minIdx].value.toFixed(1)} hPa` });
+                markerMap.set(maxIdx, { time: pData[maxIdx].time, position: 'aboveBar', color: '#c084fc', shape: 'circle', text: `H ${pData[maxIdx].value.toFixed(1)} hPa` });
+                markerMap.set(lastIdx, { time: pData[lastIdx].time, position: 'aboveBar', color: '#a855f7', shape: 'circle', text: `${pData[lastIdx].value.toFixed(1)} hPa` });
+                this.series.pressure.setMarkers(Array.from(markerMap.values()).sort((a, b) => a.time - b.time));
+            } else {
+                this.series.pressure.setMarkers([]);
+            }
+        }
+
+        async _fetchPressureForCity(city) {
+            if (!city || city.lat == null || city.lon == null) return;
+            try {
+                let pMap = this.pressureCache.get(city.id);
+                if (!pMap) {
+                    const tz = encodeURIComponent(city.tz || 'auto');
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=pressure_msl&past_days=92&forecast_days=1&timezone=${tz}`;
+                    const res = await fetch(url);
+                    if (!res.ok) return;
+                    const json = await res.json();
+                    const times = json?.hourly?.time || [];
+                    const vals = json?.hourly?.pressure_msl || [];
+                    pMap = new Map();
+                    for (let i = 0; i < times.length; i++) {
+                        if (vals[i] != null && typeof times[i] === 'string' && times[i].length >= 13) {
+                            const key = `${times[i].slice(2, 4)}/${times[i].slice(5, 7)}/${times[i].slice(8, 10)}/${times[i].slice(11, 13)}`;
+                            pMap.set(key, vals[i]);
+                        }
+                    }
+                    this.pressureCache.set(city.id, pMap);
+                }
+                if (this.currentCity?.id !== city.id) return;
+                let matched = false;
+                for (let i = 0; i < this.rawData.length; i++) {
+                    const item = this.rawData[i];
+                    if (item.date && pMap.has(item.date)) {
+                        item.pressure = pMap.get(item.date);
+                        matched = true;
+                    }
+                }
+                if (matched) {
+                    const resType = document.querySelector(`input[name="${this.resName}"]:checked`).value;
+                    this._renderPressureSeries(this._aggregate(this.rawData, resType));
+                }
+            } catch (e) {
+                console.warn("Pressure fetch skipped:", e);
+            }
         }
 
         _handleTooltip(p) {
             if (!p.time || p.point.x < 0) { this.tooltip.style.display = 'none'; return; }
             const d = p.seriesData.get(this.series.candle) || p.seriesData.get(this.series.hLine);
             const v = p.seriesData.get(this.series.vol);
+            const pr = p.seriesData.get(this.series.pressure);
             if (d) {
                 this.tooltip.style.display = 'block';
                 this.tooltip.style.left = (p.point.x + 15) + 'px';
@@ -460,6 +556,10 @@
                             <span style="color:#999">HUM:</span>
                             <b style="color:#b2ebf2">${v ? v.value.toFixed(1) : '0.0'}%</b>
                         </div>
+                        ${pr && pr.value != null ? `<div style="grid-column: span 2; display:flex; justify-content:space-between">
+                            <span style="color:#999">PRES:</span>
+                            <b style="color:#c084fc">${pr.value.toFixed(1)} hPa</b>
+                        </div>` : ''}
                     </div>`;
             }
         }
@@ -471,6 +571,14 @@
             this.humCheck.addEventListener('change', () => {
                 this.series.vol.applyOptions({ visible: this.humCheck.checked });
             });
+            if (this.pressureCheck) {
+                this.pressureCheck.addEventListener('change', () => {
+                    this.series.pressure.applyOptions({ visible: this.pressureCheck.checked });
+                    if (this.pressureCheck.checked && this.currentCity) {
+                        this._fetchPressureForCity(this.currentCity);
+                    }
+                });
+            }
             document.addEventListener('click', (e) => {
                 if (!this.search.contains(e.target) && !this.dropdown.contains(e.target)) {
                     this.dropdown.classList.remove('show');
@@ -581,8 +689,8 @@
         await loadAllCities();
 
         // 2. 数据就绪后再实例化图表和主题管理器
-        const chartA = new DualMeteoApp('containerA', 'tooltipA', 'searchA', 'dropdownA', 'coordA', 'clockA', 'resA', 'humA');
-        const chartB = new DualMeteoApp('containerB', 'tooltipB', 'searchB', 'dropdownB', 'coordB', 'clockB', 'resB', 'humB');
+        const chartA = new DualMeteoApp('containerA', 'tooltipA', 'searchA', 'dropdownA', 'coordA', 'clockA', 'resA', 'humA', 'pressureA');
+        const chartB = new DualMeteoApp('containerB', 'tooltipB', 'searchB', 'dropdownB', 'coordB', 'clockB', 'resB', 'humB', 'pressureB');
 
         new ThemeManager([chartA.chartIns, chartB.chartIns]);
 
