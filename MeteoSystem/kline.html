@@ -157,7 +157,7 @@
                 <div class="btn-group">
                     <label><input type="checkbox" id="hum-check" checked><span>Humidity %</span></label>
                     <label><input type="checkbox" id="pressure-check" checked><span>Pressure</span></label>
-                    <label><span class="btn-disabled">Wind</span></label>
+                    <label><input type="checkbox" id="wind-check" checked><span>Wind</span></label>
                 </div>
             </div>
         </div>
@@ -323,7 +323,8 @@
                     coord: document.getElementById('coord-display'),
                     tooltip: document.getElementById('tooltip'),
                     humCheck: document.getElementById('hum-check'),
-                    pressureCheck: document.getElementById('pressure-check')
+                    pressureCheck: document.getElementById('pressure-check'),
+                    windCheck: document.getElementById('wind-check')
                 };
             }
 
@@ -474,6 +475,24 @@
                     scaleMargins: { top: 0.12, bottom: 0.28 }
                 });
 
+                this.series.wind = this.chartIns.addAreaSeries({
+                    lineColor: '#f8fafc',
+                    topColor: 'rgba(248, 250, 252, 0.28)',
+                    bottomColor: 'rgba(248, 250, 252, 0.02)',
+                    lineWidth: 1.5,
+                    priceScaleId: 'wind',
+                    visible: true,
+                    lastValueVisible: false,
+                    priceLineVisible: false,
+                    crosshairMarkerVisible: true,
+                    crosshairMarkerRadius: 3.5,
+                    priceFormat: { type: 'custom', formatter: (p) => p.toFixed(1) + ' km/h' }
+                });
+                this.chartIns.priceScale('wind').applyOptions({
+                    visible: false,
+                    scaleMargins: { top: 0.82, bottom: 0 }
+                });
+
                 this.series.vol = this.chartIns.addHistogramSeries({
                     priceScaleId: 'left',
                     visible: true,
@@ -610,6 +629,16 @@
                     }
                 };
 
+                this.dom.windCheck.onchange = () => {
+                    const checked = this.dom.windCheck.checked;
+                    this.series.wind.applyOptions({ visible: checked });
+                    if (checked) {
+                        const id = this.dom.selector.value;
+                        const city = this.locationConfig[id];
+                        if (city) this._fetchPressureForCity(city, id);
+                    }
+                };
+
                 const searchInput = document.getElementById('location-search-input');
                 const triggerSearch = () => {
                     const val = searchInput.value.trim().toLowerCase();
@@ -718,7 +747,7 @@
 
                 this.updateView(preserveRange);
 
-                if (this.dom.pressureCheck?.checked) {
+                if (this.dom.pressureCheck?.checked || this.dom.windCheck?.checked) {
                     this._fetchPressureForCity(city, id);
                 }
 
@@ -738,10 +767,12 @@
                 this.series.hLine.setData([]);
                 this.series.pressure.setData([]);
                 this.series.pressure.setMarkers([]);
+                this.series.wind.setData([]);
 
                 // 写入聚合数据
                 this.series.candle.setData(processed);
                 this._renderPressureSeries(processed);
+                this._renderWindSeries(processed);
                 this.series.vol.setData(processed.map(d => {
                     const h = d.vol;
                     let alpha = h < 35 ? 0.1 : (h <= 80 ? 0.1 + ((h - 35) / (80 - 35)) * 0.6 : 0.9);
@@ -827,12 +858,24 @@
 
             _formatBar(chunk) {
                 const pItems = chunk.filter(d => d.pressure != null);
+                const wItems = chunk.filter(d => d.wind != null);
                 return {
                     time: chunk[0].time, open: chunk[0].open,
                     high: Math.max(...chunk.map(d => d.high)), low: Math.min(...chunk.map(d => d.low)),
                     close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length,
-                    pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null
+                    pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null,
+                    wind: wItems.length > 0 ? wItems.reduce((s, d) => s + d.wind, 0) / wItems.length : null
                 };
+            }
+
+            _renderWindSeries(processed) {
+                if (!this.series.wind) return;
+                const wData = processed
+                    .filter(d => d.wind != null)
+                    .map(d => ({ time: d.time, value: Number(d.wind.toFixed(1)) }));
+
+                this.series.wind.setData(wData);
+                this.series.wind.applyOptions({ visible: !!this.dom.windCheck?.checked });
             }
 
             _renderPressureSeries(processed) {
@@ -865,31 +908,34 @@
             async _fetchPressureForCity(city, id) {
                 if (!city || city.lat == null || city.lon == null) return;
                 try {
-                    let pMap = this.pressureCache.get(id);
-                    if (!pMap) {
+                    let meteoMap = this.pressureCache.get(id);
+                    if (!meteoMap) {
                         const tz = encodeURIComponent(city.tz || 'auto');
-                        const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=pressure_msl&past_days=92&forecast_days=1&timezone=${tz}`;
+                        const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=pressure_msl,wind_speed_10m&past_days=92&forecast_days=1&timezone=${tz}`;
                         const res = await fetch(url);
                         if (!res.ok) return;
                         const json = await res.json();
                         const times = json?.hourly?.time || [];
-                        const vals = json?.hourly?.pressure_msl || [];
-                        pMap = new Map();
+                        const pVals = json?.hourly?.pressure_msl || [];
+                        const wVals = json?.hourly?.wind_speed_10m || [];
+                        meteoMap = new Map();
                         for (let i = 0; i < times.length; i++) {
-                            if (vals[i] != null && typeof times[i] === 'string' && times[i].length >= 13) {
+                            if (typeof times[i] === 'string' && times[i].length >= 13 && (pVals[i] != null || wVals[i] != null)) {
                                 // "2026-12-03T14:00" -> "26/12/03/14"
                                 const key = `${times[i].slice(2, 4)}/${times[i].slice(5, 7)}/${times[i].slice(8, 10)}/${times[i].slice(11, 13)}`;
-                                pMap.set(key, vals[i]);
+                                meteoMap.set(key, { pressure: pVals[i], wind: wVals[i] });
                             }
                         }
-                        this.pressureCache.set(id, pMap);
+                        this.pressureCache.set(id, meteoMap);
                     }
                     if (this._activeCityId !== id) return;
                     let matched = false;
                     for (let i = 0; i < this.rawData.length; i++) {
                         const item = this.rawData[i];
-                        if (item.date && pMap.has(item.date)) {
-                            item.pressure = pMap.get(item.date);
+                        if (item.date && meteoMap.has(item.date)) {
+                            const m = meteoMap.get(item.date);
+                            if (m.pressure != null) item.pressure = m.pressure;
+                            if (m.wind != null) item.wind = m.wind;
                             matched = true;
                         }
                     }
@@ -897,6 +943,7 @@
                         const resType = document.querySelector('input[name="res"]:checked').value;
                         const processed = this._aggregate(this.rawData, resType);
                         this._renderPressureSeries(processed);
+                        this._renderWindSeries(processed);
                     }
                 } catch (e) {
                     console.warn("Pressure fetch skipped:", e);
@@ -921,6 +968,8 @@
                 const d = p.seriesData.get(this.series.candle);
                 const v = p.seriesData.get(this.series.vol);
                 const pr = p.seriesData.get(this.series.pressure);
+                const wd = p.seriesData.get(this.series.wind);
+                const windPa = wd && wd.value != null ? (0.6125 * Math.pow(wd.value / 3.6, 2)) : null;
                 if (d) {
                     this.dom.tooltip.style.display = 'block';
                     this.dom.tooltip.style.left = (p.point.x + 15) + 'px';
@@ -939,6 +988,10 @@
                             ${pr && pr.value != null ? `<div style="grid-column: span 2; display:flex; justify-content:space-between">
                                 <span style="color:#999">PRES:</span>
                                 <b style="color:#c084fc">${pr.value.toFixed(1)} hPa</b>
+                            </div>` : ''}
+                            ${wd && wd.value != null ? `<div style="grid-column: span 2; display:flex; justify-content:space-between">
+                                <span style="color:#999">WIND:</span>
+                                <b style="color:#f8fafc">${wd.value.toFixed(1)} km/h (${windPa.toFixed(1)} Pa)</b>
                             </div>` : ''}
                         </div>`;
                 }

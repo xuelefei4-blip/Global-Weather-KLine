@@ -76,7 +76,7 @@
             <div class="btn-group">
                 <label><input type="checkbox" id="humA" checked><span>Humidity %</span></label>
                 <label><input type="checkbox" id="pressureA" checked><span>Pressure</span></label>
-                <label><span class="btn-disabled">Wind</span></label>
+                <label><input type="checkbox" id="windA" checked><span>Wind</span></label>
             </div>
         </div>
     </div>
@@ -114,7 +114,7 @@
             <div class="btn-group">
                 <label><input type="checkbox" id="humB" checked><span>Humidity %</span></label>
                 <label><input type="checkbox" id="pressureB" checked><span>Pressure</span></label>
-                <label><span class="btn-disabled">Wind</span></label>
+                <label><input type="checkbox" id="windB" checked><span>Wind</span></label>
             </div>
         </div>
     </div>
@@ -221,7 +221,7 @@
     }
 
     class DualMeteoApp {
-        constructor(containerId, tooltipId, searchId, dropdownId, coordId, clockId, resName, humId, pressureId) {
+        constructor(containerId, tooltipId, searchId, dropdownId, coordId, clockId, resName, humId, pressureId, windId) {
             this.container = document.getElementById(containerId);
             this.tooltip = document.getElementById(tooltipId);
             this.search = document.getElementById(searchId);
@@ -231,6 +231,7 @@
             this.resName = resName;
             this.humCheck = document.getElementById(humId);
             this.pressureCheck = document.getElementById(pressureId);
+            this.windCheck = document.getElementById(windId);
             this.currentCity = null;
 
             this.chartIns = null;
@@ -311,6 +312,24 @@
                 scaleMargins: { top: 0.12, bottom: 0.28 }
             });
 
+            this.series.wind = this.chartIns.addAreaSeries({
+                lineColor: '#f8fafc',
+                topColor: 'rgba(248, 250, 252, 0.28)',
+                bottomColor: 'rgba(248, 250, 252, 0.02)',
+                lineWidth: 1.5,
+                priceScaleId: 'wind',
+                visible: true,
+                lastValueVisible: false,
+                priceLineVisible: false,
+                crosshairMarkerVisible: true,
+                crosshairMarkerRadius: 3.5,
+                priceFormat: { type: 'custom', formatter: (p) => p.toFixed(1) + ' km/h' }
+            });
+            this.chartIns.priceScale('wind').applyOptions({
+                visible: false,
+                scaleMargins: { top: 0.82, bottom: 0 }
+            });
+
             this.series.vol = this.chartIns.addHistogramSeries({
                 priceScaleId: 'left',
                 visible: true,
@@ -371,7 +390,7 @@
             }
             this.updateView();
             this.updateClock();
-            if (this.pressureCheck?.checked) {
+            if (this.pressureCheck?.checked || this.windCheck?.checked) {
                 this._fetchPressureForCity(city);
             }
         }
@@ -403,6 +422,7 @@
 
             this.series.vol.applyOptions({ visible: this.humCheck.checked });
             this._renderPressureSeries(processed);
+            this._renderWindSeries(processed);
             const ts = this.chartIns.timeScale();
 
             if (resType === 'D' && processed.length > 0) {
@@ -463,12 +483,24 @@
 
         _formatBar(chunk) {
             const pItems = chunk.filter(d => d.pressure != null);
+            const wItems = chunk.filter(d => d.wind != null);
             return {
                 time: chunk[0].time, open: chunk[0].open,
                 high: Math.max(...chunk.map(d => d.high)), low: Math.min(...chunk.map(d => d.low)),
                 close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length,
-                pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null
+                pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null,
+                wind: wItems.length > 0 ? wItems.reduce((s, d) => s + d.wind, 0) / wItems.length : null
             };
+        }
+
+        _renderWindSeries(processed) {
+            if (!this.series.wind) return;
+            const wData = processed
+                .filter(d => d.wind != null)
+                .map(d => ({ time: d.time, value: Number(d.wind.toFixed(1)) }));
+
+            this.series.wind.setData(wData);
+            this.series.wind.applyOptions({ visible: !!this.windCheck?.checked });
         }
 
         _renderPressureSeries(processed) {
@@ -500,36 +532,41 @@
         async _fetchPressureForCity(city) {
             if (!city || city.lat == null || city.lon == null) return;
             try {
-                let pMap = this.pressureCache.get(city.id);
-                if (!pMap) {
+                let meteoMap = this.pressureCache.get(city.id);
+                if (!meteoMap) {
                     const tz = encodeURIComponent(city.tz || 'auto');
-                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=pressure_msl&past_days=92&forecast_days=1&timezone=${tz}`;
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=pressure_msl,wind_speed_10m&past_days=92&forecast_days=1&timezone=${tz}`;
                     const res = await fetch(url);
                     if (!res.ok) return;
                     const json = await res.json();
                     const times = json?.hourly?.time || [];
-                    const vals = json?.hourly?.pressure_msl || [];
-                    pMap = new Map();
+                    const pVals = json?.hourly?.pressure_msl || [];
+                    const wVals = json?.hourly?.wind_speed_10m || [];
+                    meteoMap = new Map();
                     for (let i = 0; i < times.length; i++) {
-                        if (vals[i] != null && typeof times[i] === 'string' && times[i].length >= 13) {
+                        if (typeof times[i] === 'string' && times[i].length >= 13 && (pVals[i] != null || wVals[i] != null)) {
                             const key = `${times[i].slice(2, 4)}/${times[i].slice(5, 7)}/${times[i].slice(8, 10)}/${times[i].slice(11, 13)}`;
-                            pMap.set(key, vals[i]);
+                            meteoMap.set(key, { pressure: pVals[i], wind: wVals[i] });
                         }
                     }
-                    this.pressureCache.set(city.id, pMap);
+                    this.pressureCache.set(city.id, meteoMap);
                 }
                 if (this.currentCity?.id !== city.id) return;
                 let matched = false;
                 for (let i = 0; i < this.rawData.length; i++) {
                     const item = this.rawData[i];
-                    if (item.date && pMap.has(item.date)) {
-                        item.pressure = pMap.get(item.date);
+                    if (item.date && meteoMap.has(item.date)) {
+                        const m = meteoMap.get(item.date);
+                        if (m.pressure != null) item.pressure = m.pressure;
+                        if (m.wind != null) item.wind = m.wind;
                         matched = true;
                     }
                 }
                 if (matched) {
                     const resType = document.querySelector(`input[name="${this.resName}"]:checked`).value;
-                    this._renderPressureSeries(this._aggregate(this.rawData, resType));
+                    const processed = this._aggregate(this.rawData, resType);
+                    this._renderPressureSeries(processed);
+                    this._renderWindSeries(processed);
                 }
             } catch (e) {
                 console.warn("Pressure fetch skipped:", e);
@@ -541,6 +578,8 @@
             const d = p.seriesData.get(this.series.candle) || p.seriesData.get(this.series.hLine);
             const v = p.seriesData.get(this.series.vol);
             const pr = p.seriesData.get(this.series.pressure);
+            const wd = p.seriesData.get(this.series.wind);
+            const windPa = wd && wd.value != null ? (0.6125 * Math.pow(wd.value / 3.6, 2)) : null;
             if (d) {
                 this.tooltip.style.display = 'block';
                 this.tooltip.style.left = (p.point.x + 15) + 'px';
@@ -560,6 +599,10 @@
                             <span style="color:#999">PRES:</span>
                             <b style="color:#c084fc">${pr.value.toFixed(1)} hPa</b>
                         </div>` : ''}
+                        ${wd && wd.value != null ? `<div style="grid-column: span 2; display:flex; justify-content:space-between">
+                            <span style="color:#999">WIND:</span>
+                            <b style="color:#f8fafc">${wd.value.toFixed(1)} km/h (${windPa.toFixed(1)} Pa)</b>
+                        </div>` : ''}
                     </div>`;
             }
         }
@@ -575,6 +618,14 @@
                 this.pressureCheck.addEventListener('change', () => {
                     this.series.pressure.applyOptions({ visible: this.pressureCheck.checked });
                     if (this.pressureCheck.checked && this.currentCity) {
+                        this._fetchPressureForCity(this.currentCity);
+                    }
+                });
+            }
+            if (this.windCheck) {
+                this.windCheck.addEventListener('change', () => {
+                    this.series.wind.applyOptions({ visible: this.windCheck.checked });
+                    if (this.windCheck.checked && this.currentCity) {
                         this._fetchPressureForCity(this.currentCity);
                     }
                 });
@@ -689,8 +740,8 @@
         await loadAllCities();
 
         // 2. 数据就绪后再实例化图表和主题管理器
-        const chartA = new DualMeteoApp('containerA', 'tooltipA', 'searchA', 'dropdownA', 'coordA', 'clockA', 'resA', 'humA', 'pressureA');
-        const chartB = new DualMeteoApp('containerB', 'tooltipB', 'searchB', 'dropdownB', 'coordB', 'clockB', 'resB', 'humB', 'pressureB');
+        const chartA = new DualMeteoApp('containerA', 'tooltipA', 'searchA', 'dropdownA', 'coordA', 'clockA', 'resA', 'humA', 'pressureA', 'windA');
+        const chartB = new DualMeteoApp('containerB', 'tooltipB', 'searchB', 'dropdownB', 'coordB', 'clockB', 'resB', 'humB', 'pressureB', 'windB');
 
         new ThemeManager([chartA.chartIns, chartB.chartIns]);
 
