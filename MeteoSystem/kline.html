@@ -156,7 +156,7 @@
                 <button id="lab-btn" class="lab-btn">Compare Lab ➔</button>
                 <div class="btn-group">
                     <label><input type="checkbox" id="hum-check" checked><span>Humidity %</span></label>
-                    <label><span class="btn-disabled">Pressure</span></label>
+                    <label><input type="checkbox" id="pressure-check" checked><span>Pressure</span></label>
                     <label><span class="btn-disabled">Wind</span></label>
                 </div>
             </div>
@@ -308,6 +308,7 @@
         class MeteoApp {
             constructor() {
                 this.dataCache = new Map();
+                this.pressureCache = new Map();
                 this.rawData = [];
                 this.locationConfig = {};
                 this.cityList = [];
@@ -321,7 +322,8 @@
                     clock: document.getElementById('local-clock'),
                     coord: document.getElementById('coord-display'),
                     tooltip: document.getElementById('tooltip'),
-                    humCheck: document.getElementById('hum-check')
+                    humCheck: document.getElementById('hum-check'),
+                    pressureCheck: document.getElementById('pressure-check')
                 };
             }
 
@@ -454,6 +456,24 @@
                     color: '#C0392B', lineWidth: 2, priceScaleId: 'right', visible: false, lastValueVisible: false, priceLineVisible: false
                 });
 
+                this.series.pressure = this.chartIns.addLineSeries({
+                    color: '#f59e0b',
+                    lineWidth: 2,
+                    priceScaleId: 'pressure',
+                    visible: true,
+                    lastValueVisible: false,
+                    priceLineVisible: false,
+                    pointMarkersVisible: true,
+                    pointMarkersRadius: 2.5,
+                    crosshairMarkerVisible: true,
+                    crosshairMarkerRadius: 4,
+                    priceFormat: { type: 'custom', formatter: (p) => p.toFixed(1) + ' hPa' }
+                });
+                this.chartIns.priceScale('pressure').applyOptions({
+                    visible: false,
+                    scaleMargins: { top: 0.12, bottom: 0.28 }
+                });
+
                 this.series.vol = this.chartIns.addHistogramSeries({
                     priceScaleId: 'left',
                     visible: true,
@@ -580,6 +600,16 @@
                     this.series.vol.applyOptions({ visible: this.dom.humCheck.checked });
                 };
 
+                this.dom.pressureCheck.onchange = () => {
+                    const checked = this.dom.pressureCheck.checked;
+                    this.series.pressure.applyOptions({ visible: checked });
+                    if (checked) {
+                        const id = this.dom.selector.value;
+                        const city = this.locationConfig[id];
+                        if (city) this._fetchPressureForCity(city, id);
+                    }
+                };
+
                 const searchInput = document.getElementById('location-search-input');
                 const triggerSearch = () => {
                     const val = searchInput.value.trim().toLowerCase();
@@ -688,6 +718,10 @@
 
                 this.updateView(preserveRange);
 
+                if (this.dom.pressureCheck?.checked) {
+                    this._fetchPressureForCity(city, id);
+                }
+
                 const searchInput = document.getElementById('location-search-input');
                 if (searchInput) searchInput.value = city.name;
 
@@ -702,9 +736,12 @@
                 // 先显式清空旧数据，防止多周期切换时图表内部时间轴状态死锁
                 this.series.candle.setData([]);
                 this.series.hLine.setData([]);
+                this.series.pressure.setData([]);
+                this.series.pressure.setMarkers([]);
 
                 // 写入聚合数据
                 this.series.candle.setData(processed);
+                this._renderPressureSeries(processed);
                 this.series.vol.setData(processed.map(d => {
                     const h = d.vol;
                     let alpha = h < 35 ? 0.1 : (h <= 80 ? 0.1 + ((h - 35) / (80 - 35)) * 0.6 : 0.9);
@@ -789,11 +826,81 @@
             }
 
             _formatBar(chunk) {
+                const pItems = chunk.filter(d => d.pressure != null);
                 return {
                     time: chunk[0].time, open: chunk[0].open,
                     high: Math.max(...chunk.map(d => d.high)), low: Math.min(...chunk.map(d => d.low)),
-                    close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length
+                    close: chunk[chunk.length - 1].close, vol: chunk.reduce((s, d) => s + (d.vol || 0), 0) / chunk.length,
+                    pressure: pItems.length > 0 ? pItems.reduce((s, d) => s + d.pressure, 0) / pItems.length : null
                 };
+            }
+
+            _renderPressureSeries(processed) {
+                if (!this.series.pressure) return;
+                const pData = processed
+                    .filter(d => d.pressure != null)
+                    .map(d => ({ time: d.time, value: Number(d.pressure.toFixed(1)) }));
+
+                this.series.pressure.setData(pData);
+                this.series.pressure.applyOptions({ visible: !!this.dom.pressureCheck?.checked });
+
+                if (pData.length >= 2) {
+                    let minIdx = 0, maxIdx = 0;
+                    for (let i = 1; i < pData.length; i++) {
+                        if (pData[i].value < pData[minIdx].value) minIdx = i;
+                        if (pData[i].value > pData[maxIdx].value) maxIdx = i;
+                    }
+                    const lastIdx = pData.length - 1;
+                    const markerMap = new Map();
+                    markerMap.set(minIdx, { time: pData[minIdx].time, position: 'belowBar', color: '#fbbf24', shape: 'circle', text: `L ${pData[minIdx].value.toFixed(1)} hPa` });
+                    markerMap.set(maxIdx, { time: pData[maxIdx].time, position: 'aboveBar', color: '#fbbf24', shape: 'circle', text: `H ${pData[maxIdx].value.toFixed(1)} hPa` });
+                    markerMap.set(lastIdx, { time: pData[lastIdx].time, position: 'aboveBar', color: '#f59e0b', shape: 'circle', text: `${pData[lastIdx].value.toFixed(1)} hPa` });
+                    const markers = Array.from(markerMap.values()).sort((a, b) => a.time - b.time);
+                    this.series.pressure.setMarkers(markers);
+                } else {
+                    this.series.pressure.setMarkers([]);
+                }
+            }
+
+            async _fetchPressureForCity(city, id) {
+                if (!city || city.lat == null || city.lon == null) return;
+                try {
+                    let pMap = this.pressureCache.get(id);
+                    if (!pMap) {
+                        const tz = encodeURIComponent(city.tz || 'auto');
+                        const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&hourly=pressure_msl&past_days=92&forecast_days=1&timezone=${tz}`;
+                        const res = await fetch(url);
+                        if (!res.ok) return;
+                        const json = await res.json();
+                        const times = json?.hourly?.time || [];
+                        const vals = json?.hourly?.pressure_msl || [];
+                        pMap = new Map();
+                        for (let i = 0; i < times.length; i++) {
+                            if (vals[i] != null && typeof times[i] === 'string' && times[i].length >= 13) {
+                                // "2026-12-03T14:00" -> "26/12/03/14"
+                                const key = `${times[i].slice(2, 4)}/${times[i].slice(5, 7)}/${times[i].slice(8, 10)}/${times[i].slice(11, 13)}`;
+                                pMap.set(key, vals[i]);
+                            }
+                        }
+                        this.pressureCache.set(id, pMap);
+                    }
+                    if (this._activeCityId !== id) return;
+                    let matched = false;
+                    for (let i = 0; i < this.rawData.length; i++) {
+                        const item = this.rawData[i];
+                        if (item.date && pMap.has(item.date)) {
+                            item.pressure = pMap.get(item.date);
+                            matched = true;
+                        }
+                    }
+                    if (matched) {
+                        const resType = document.querySelector('input[name="res"]:checked').value;
+                        const processed = this._aggregate(this.rawData, resType);
+                        this._renderPressureSeries(processed);
+                    }
+                } catch (e) {
+                    console.warn("Pressure fetch skipped:", e);
+                }
             }
 
             _startClock() {
@@ -813,6 +920,7 @@
                 if (!p.time || p.point.x < 0) { this.dom.tooltip.style.display = 'none'; return; }
                 const d = p.seriesData.get(this.series.candle);
                 const v = p.seriesData.get(this.series.vol);
+                const pr = p.seriesData.get(this.series.pressure);
                 if (d) {
                     this.dom.tooltip.style.display = 'block';
                     this.dom.tooltip.style.left = (p.point.x + 15) + 'px';
@@ -828,6 +936,10 @@
                                 <span style="color:#999">HUM:</span>
                                 <b style="color:#b2ebf2">${v ? v.value.toFixed(1) : '0.0'}%</b>
                             </div>
+                            ${pr && pr.value != null ? `<div style="grid-column: span 2; display:flex; justify-content:space-between">
+                                <span style="color:#999">PRES:</span>
+                                <b style="color:#fbbf24">${pr.value.toFixed(1)} hPa</b>
+                            </div>` : ''}
                         </div>`;
                 }
             }
