@@ -457,7 +457,7 @@
                 });
 
                 this.series.pressure = this.chartIns.addLineSeries({
-                    color: '#f59e0b',
+                    color: '#a855f7',
                     lineWidth: 2,
                     priceScaleId: 'pressure',
                     visible: true,
@@ -852,9 +852,9 @@
                     }
                     const lastIdx = pData.length - 1;
                     const markerMap = new Map();
-                    markerMap.set(minIdx, { time: pData[minIdx].time, position: 'belowBar', color: '#fbbf24', shape: 'circle', text: `L ${pData[minIdx].value.toFixed(1)} hPa` });
-                    markerMap.set(maxIdx, { time: pData[maxIdx].time, position: 'aboveBar', color: '#fbbf24', shape: 'circle', text: `H ${pData[maxIdx].value.toFixed(1)} hPa` });
-                    markerMap.set(lastIdx, { time: pData[lastIdx].time, position: 'aboveBar', color: '#f59e0b', shape: 'circle', text: `${pData[lastIdx].value.toFixed(1)} hPa` });
+                    markerMap.set(minIdx, { time: pData[minIdx].time, position: 'belowBar', color: '#c084fc', shape: 'circle', text: `L ${pData[minIdx].value.toFixed(1)} hPa` });
+                    markerMap.set(maxIdx, { time: pData[maxIdx].time, position: 'aboveBar', color: '#c084fc', shape: 'circle', text: `H ${pData[maxIdx].value.toFixed(1)} hPa` });
+                    markerMap.set(lastIdx, { time: pData[lastIdx].time, position: 'aboveBar', color: '#a855f7', shape: 'circle', text: `${pData[lastIdx].value.toFixed(1)} hPa` });
                     const markers = Array.from(markerMap.values()).sort((a, b) => a.time - b.time);
                     this.series.pressure.setMarkers(markers);
                 } else {
@@ -938,7 +938,7 @@
                             </div>
                             ${pr && pr.value != null ? `<div style="grid-column: span 2; display:flex; justify-content:space-between">
                                 <span style="color:#999">PRES:</span>
-                                <b style="color:#fbbf24">${pr.value.toFixed(1)} hPa</b>
+                                <b style="color:#c084fc">${pr.value.toFixed(1)} hPa</b>
                             </div>` : ''}
                         </div>`;
                 }
