@@ -22,8 +22,8 @@
 
     <!-- 核心标题与描述（完美覆盖 温度K线 / 气温蜡烛图 / 使用K线图可视化天气） -->
     <title>温度K线：使用K线图可视化天气 - WeatherCandle 全球气温蜡烛图走势平台 | Temperature Candlestick Chart</title>
-    <meta name="description" content="WeatherCandle（温度K线 / 气温蜡烛图）：以直观的金融K线图格式可视化全球天气温度数据。追踪全球主要城市的温度趋势与波动，一目了然展示每日最高温、最低温、开盘温、收盘温及湿度，时间范围从小时到20年历史自由调整。适合天气爱好者、旅行者、科研分析及熟悉金融K线的任何人。">
-    <meta name="keywords" content="温度K线,气温K线,天气K线,使用K线图可视化天气,气温蜡烛图,温度蜡烛图,天气蜡烛图,气象K线图,气象蜡烛图,气温OHLC,温度走势K线图,历史气温K线,WeatherCandle,CandleWeather,Temperature Candlestick Chart,Weather Candlestick,Weather K-Line,Temperature Trends,Weather Visualization,Weather OHLC,Climate Candlestick,Japanese Candles Weather">
+    <meta name="description" content="WeatherCandle（温度K线 / 气温蜡烛图）：以直观的金融K线图格式可视化全球天气数据。追踪全球主要城市的温度趋势与波动，一目了然展示每日最高温、最低温、开盘温、收盘温，并同步呈现相对湿度、海平面气压、风速与风压走势，时间范围从小时到20年历史自由调整。">
+    <meta name="keywords" content="温度K线,气温K线,天气K线,使用K线图可视化天气,气温蜡烛图,温度蜡烛图,天气蜡烛图,气象K线图,气象蜡烛图,气温OHLC,温度走势K线图,历史气温K线,海平面气压,气压走势,风速,风压,WeatherCandle,CandleWeather,Temperature Candlestick Chart,Weather Candlestick,Weather K-Line,Temperature Trends,Atmospheric Pressure,Wind Speed,Wind Pressure,Weather Visualization,Weather OHLC,Climate Candlestick">
 
     <!-- 规范链接统一锁定正式独立域名（彻底剔除 vercel 旧链接） -->
     <link rel="canonical" href="https://www.weathercandle.com/">
@@ -37,7 +37,7 @@
 
     <!-- Open Graph 社交元数据（统一定位新域名与全套关键词） -->
     <meta property="og:title" content="温度K线：使用K线图可视化天气 - WeatherCandle 全球气温蜡烛图走势分析平台">
-    <meta property="og:description" content="以直观的K线图格式可视化全球城市历史气温：最高温、最低温、开盘温、收盘温一目了然。支持2005~2026超20年气温历史走势与3D地球交互。">
+    <meta property="og:description" content="以直观的K线图格式可视化全球城市历史气温、湿度、海平面气压与风速风压走势：最高温、最低温、开盘温、收盘温一目了然，支持2005~2026超20年历史走势与3D地球交互。">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://www.weathercandle.com/">
     <meta property="og:image" content="https://www.weathercandle.com/static/images/og-preview.png">
@@ -48,7 +48,7 @@
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="温度K线：使用K线图可视化天气 | Temperature Candlestick Chart">
-    <meta name="twitter:description" content="WeatherCandle: Visualize global temperature trends with candlestick charts like stocks. 2005-2026 historical weather data + 3D interactive globe.">
+    <meta name="twitter:description" content="WeatherCandle: Visualize global temperature, humidity, sea-level pressure, wind speed & wind pressure with candlestick charts like stocks. 2005-2026 weather data + 3D globe.">
     <meta name="twitter:image" content="https://www.weathercandle.com/static/images/og-preview.png">
 
     <!-- Schema.org 结构化数据 (JSON-LD) -->
@@ -59,7 +59,7 @@
       "name": "WeatherCandle",
       "alternateName": ["温度K线", "气温蜡烛图", "Weather Candlestick", "CandleWeather"],
       "url": "https://www.weathercandle.com/",
-      "description": "WeatherCandle（温度K线 / 气温蜡烛图）平台：创新将金融K线/OHLC技术应用于全球气象数据分析，直观展示每日最高温、最低温、开盘温、收盘温及湿度走势。",
+      "description": "WeatherCandle（温度K线 / 气温蜡烛图）平台：创新将金融K线/OHLC技术应用于全球气象数据分析，直观展示每日最高温、最低温、开盘温、收盘温，并同步呈现湿度、海平面气压与风速风压走势。",
       "applicationCategory": "WeatherApplication",
       "operatingSystem": "All",
       "inLanguage": ["zh-CN", "en-US"],
@@ -99,6 +99,8 @@
             <li><strong>开盘温度（Open）</strong>：对应当日早晨或时段初始气温，构成实体蜡烛柱的起始端。</li>
             <li><strong>收盘温度（Close）</strong>：对应当日夜间或结算时刻气温，高于开盘温呈现暖色涨幅，低于开盘温呈现冷色降温。</li>
             <li><strong>相对湿度与交易量（Volume）</strong>：在下方副图直观同步显示空气相对湿度百分比。</li>
+            <li><strong>海平面气压（Pressure）</strong>：在主图叠加独立坐标折线，清晰呈现高低气压走势与极值节点（hPa）。</li>
+            <li><strong>风速与风压（Wind）</strong>：在下方副图同步展示 10 米风速曲线，并在悬浮详情中实时换算风压（km/h / Pa）。</li>
         </ul>
         <p>
             一目了然展示每日最高温、最低温、温差波动与极端气温。追踪全球75+主要城市的天气模式，时间周期支持小时（H）、每日（D）、每周（W）、每月（M）到年度（Y）自由调整。
